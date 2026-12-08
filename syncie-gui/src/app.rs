@@ -38,84 +38,98 @@ impl eframe::App for App {
             self.stil_gesetzt = true;
         }
 
+        theme::hintergrund(ctx);
+
         // Ben, 27.11.2026: Die Auswahl steht links - Navigation und Profile
-        // in einer Seitenleiste, rechts nur der Inhalt.
+        // in einer Seitenleiste, rechts nur der Inhalt. Seit 08.12.2026 als
+        // schwebende Glas-Fläche mit Abstand zum Fensterrand.
         egui::SidePanel::left("seite")
-            .exact_width(210.0)
+            .exact_width(232.0)
             .resizable(false)
-            .frame(
+            .show_separator_line(false)
+            // Abstand zum Fensterrand als Innenrand des Panels, die Glasflaeche
+            // als eigener Rahmen darin: outer_margin am Panel-Rahmen rechnet
+            // egui nicht von der Inhaltsbreite ab, die Eintraege ragten heraus.
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 0, top: 12, bottom: 12 }))
+            .show(ctx, |ui| {
                 egui::Frame::new()
                     .fill(theme::FLAECHE_1)
                     .stroke(egui::Stroke::new(1.0_f32, theme::LINIE))
-                    .inner_margin(egui::Margin::symmetric(10, 14)),
-            )
-            .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                ui.horizontal(|ui| {
-                    ui.add_space(6.0);
-                    // Markenzeichen: Ring in der Spiegel-Farbe.
-                    let (rect, _) = ui.allocate_exact_size(
-                        egui::vec2(16.0, 16.0), egui::Sense::hover());
-                    ui.painter().circle_stroke(
-                        rect.center(), 6.5, egui::Stroke::new(2.0_f32, theme::SPIEGEL));
-                    ui.label(
-                        egui::RichText::new("Syncie").size(15.0).strong().color(theme::TEXT));
-                });
-                ui.add_space(16.0);
+                    .corner_radius(16)
+                    .inner_margin(egui::Margin::symmetric(12, 18))
+                    .show(ui, |ui| {
+                        ui.set_min_size(ui.available_size());
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        ui.horizontal(|ui| {
+                            ui.add_space(6.0);
+                            ui.spacing_mut().item_spacing.x = 12.0;
+                            // Markenzeichen: leuchtender Ring in der Spiegel-Farbe.
+                            let (rect, _) = ui.allocate_exact_size(
+                                egui::vec2(34.0, 34.0), egui::Sense::hover());
+                            let p = ui.painter();
+                            theme::glow(p, rect.center(), 26.0, theme::SPIEGEL.gamma_multiply(0.45));
+                            p.circle_filled(rect.center(), 15.0, theme::FLAECHE_0);
+                            p.circle_stroke(rect.center(), 12.0, egui::Stroke::new(4.0_f32, theme::SPIEGEL));
+                            ui.label(
+                                egui::RichText::new("Syncie").size(22.0).strong().color(theme::TEXT));
+                        });
+                        ui.add_space(22.0);
 
-                if theme::eintrag(ui, self.tab == Tab::Dashboard, t("Übersicht"), "", None).clicked() {
-                    self.tab = Tab::Dashboard;
-                }
-                if theme::eintrag(ui, self.tab == Tab::Verlauf, t("Verlauf"), "", None).clicked() {
-                    self.tab = Tab::Verlauf;
-                }
-                ui.add_space(14.0);
-                ui.horizontal(|ui| { ui.add_space(10.0); theme::kopfzeile(ui, t("Profile")); });
-                ui.add_space(2.0);
-                if self.settings.profilliste(ui, self.tab == Tab::Settings) {
-                    self.tab = Tab::Settings;
-                }
-
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                    let rechts = concat!("v", env!("CARGO_PKG_VERSION"));
-                    if theme::eintrag(ui, self.tab == Tab::Ueber, t("Über Syncie"), rechts, None).clicked() {
-                        self.tab = Tab::Ueber;
-                    }
-                    ui.add_space(8.0);
-                    // Spendenknopf auf jeder Seite (Ben, 27.11.2026). Ohne
-                    // Link grau und ohne Wirkung - der Link kommt in ueber.rs.
-                    let url = crate::ueber::SPENDE_URL;
-                    let knopf = egui::Button::new(
-                        egui::RichText::new(format!("☕  {}", t("Kaffee spendieren"))).strong()
-                            .color(if url.is_empty() { theme::TEXT_LEISE } else { theme::FLAECHE_0 }))
-                        .fill(if url.is_empty() { theme::FLAECHE_2 } else { theme::WARNUNG })
-                        .corner_radius(theme::RUNDUNG)
-                        .min_size(egui::vec2(ui.available_width(), 32.0));
-                    if ui.add_enabled(!url.is_empty(), knopf)
-                        .on_disabled_hover_text(t("Spendenlink folgt"))
-                        .clicked()
-                    {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-                    }
-                    ui.add_space(8.0);
-                    // Sprache (Ben, 27.11.2026): DE / EN / ES, gilt sofort.
-                    ui.horizontal(|ui| {
-                        ui.add_space(8.0);
-                        let jetzt = sprache::aktiv();
-                        for (s, kurz) in [(Sprache::De, "DE"), (Sprache::En, "EN"), (Sprache::Es, "ES")] {
-                            if ui.selectable_label(jetzt == s, kurz).clicked() && jetzt != s {
-                                sprache::waehlen(s);
-                            }
+                        if theme::eintrag(ui, self.tab == Tab::Dashboard, t("Übersicht"), "", None).clicked() {
+                            self.tab = Tab::Dashboard;
                         }
+                        if theme::eintrag(ui, self.tab == Tab::Verlauf, t("Verlauf"), "", None).clicked() {
+                            self.tab = Tab::Verlauf;
+                        }
+                        ui.add_space(22.0);
+                        ui.horizontal(|ui| { ui.add_space(14.0); theme::kopfzeile(ui, t("Profile")); });
+                        ui.add_space(4.0);
+                        if self.settings.profilliste(ui, self.tab == Tab::Settings) {
+                            self.tab = Tab::Settings;
+                        }
+
+                        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                            let rechts = concat!("v", env!("CARGO_PKG_VERSION"));
+                            if theme::eintrag(ui, self.tab == Tab::Ueber, t("Über Syncie"), rechts, None).clicked() {
+                                self.tab = Tab::Ueber;
+                            }
+                            ui.add_space(10.0);
+                            // Spendenknopf auf jeder Seite (Ben, 27.11.2026). Ohne
+                            // Link grau und ohne Wirkung - der Link kommt in ueber.rs.
+                            let url = crate::ueber::SPENDE_URL;
+                            let knopf = egui::Button::new(
+                                egui::RichText::new(format!("☕  {}", t("Kaffee spendieren"))).size(14.5).strong()
+                                    .color(if url.is_empty() { theme::TEXT_LEISE } else { theme::FLAECHE_0 }))
+                                .fill(if url.is_empty() { theme::FLAECHE_2 } else { theme::WARNUNG })
+                                .corner_radius(theme::RUNDUNG)
+                                .min_size(egui::vec2(ui.available_width(), 42.0));
+                            if ui.add_enabled(!url.is_empty(), knopf)
+                                .on_disabled_hover_text(t("Spendenlink folgt"))
+                                .clicked()
+                            {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                            }
+                            ui.add_space(10.0);
+                            // Sprache (Ben, 27.11.2026): DE / EN / ES, gilt sofort.
+                            // Feste Hoehe: ui.horizontal war in bottom_up niedriger als
+                            // die Knoepfe, die Zeile lag dann am Spendenknopf an.
+                            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 34.0),
+                                egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                let jetzt = sprache::aktiv();
+                                for (s, kurz) in [(Sprache::De, "DE"), (Sprache::En, "EN"), (Sprache::Es, "ES")] {
+                                    if theme::pille(ui, jetzt == s, kurz, 46.0).clicked() && jetzt != s {
+                                        sprache::waehlen(s);
+                                    }
+                                }
+                            });
+                        });
                     });
-                });
             });
 
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(theme::FLAECHE_0)
-                    .inner_margin(egui::Margin::symmetric(24, 20)),
+                    .inner_margin(egui::Margin::symmetric(22, 18)),
             )
             .show(ctx, |ui| {
                 // Breite VOR der ScrollArea festhalten: sonst merkt sie sich

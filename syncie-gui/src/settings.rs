@@ -36,32 +36,25 @@ fn kurz(p: &Path) -> String {
     teile.into_iter().rev().collect::<Vec<_>>().join("\\")
 }
 
-/// Nummer im Kreis links, daneben die Karte mit Überschrift.
+/// Karte mit Nummer im Ring und Überschrift (Optik 08.12.2026: Nummer in
+/// der Karte, nicht mehr links davor).
 fn schritt(ui: &mut egui::Ui, nr: u8, titel: &str, inhalt: impl FnOnce(&mut egui::Ui)) {
-    // Karte um den Kreis eingerückt; die Einrückung gilt nur für diese Zeile.
-    let mitte = ui.cursor().min + egui::vec2(12.0, 22.0);
-    ui.painter().circle_filled(mitte, 12.0, theme::FLAECHE_2);
-    ui.painter().text(mitte, egui::Align2::CENTER_CENTER, nr.to_string(),
-                      egui::FontId::proportional(12.0), theme::TEXT);
-    // Breite fest ausrechnen (Einrückung 34, Kartenrand 2x14 + Linie): aus
-    // available_width innerhalb der Karte liefen die Karten rechts hinaus.
-    let innen = ui.available_width() - 34.0 - 30.0;
-    let alt = ui.spacing().indent;
-    ui.spacing_mut().indent = 34.0;
-    ui.indent(titel, |ui| {
-        ui.spacing_mut().indent = alt;
-        theme::karte(theme::FLAECHE_1).show(ui, |ui| {
-            ui.vertical(|ui| {
-                ui.set_width(innen);
-                theme::kopfzeile(ui, titel);
-                ui.add_space(4.0);
-                inhalt(ui);
-            });
+    // Breite fest ausrechnen (Kartenrand 2x16 + Linie): aus available_width
+    // innerhalb der Karte liefen die Karten rechts hinaus.
+    let innen = ui.available_width() - 34.0;
+    theme::karte(theme::FLAECHE_1).show(ui, |ui| {
+        ui.vertical(|ui| {
+            ui.set_width(innen);
+            theme::schritt_kopf(ui, nr, titel);
+            ui.add_space(8.0);
+            inhalt(ui);
         });
     });
-    ui.spacing_mut().indent = alt;
-    ui.add_space(10.0);
+    ui.add_space(14.0);
 }
+
+/// Einrückung von Unterzeilen: bündig mit dem Ordnernamen neben dem Zeichen.
+const NAME_X: f32 = 34.0 + 14.0;
 
 fn leise(text: &str) -> egui::RichText {
     egui::RichText::new(text).size(11.5).color(theme::TEXT_LEISE)
@@ -193,13 +186,18 @@ impl SettingsTab {
             let mut unter_neu = None;
             for (i, sp) in quellen.iter().enumerate() {
                 if i > 0 {
+                    ui.add_space(4.0);
                     ui.separator();
+                    ui.add_space(4.0);
                 }
                 ui.horizontal(|ui| {
+                    theme::ordnerzeichen(ui);
+                    ui.add_space(NAME_X - 34.0 - ui.spacing().item_spacing.x);
                     ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 1.0;
-                        ui.label(egui::RichText::new(kurz(sp)).color(theme::TEXT));
-                        ui.add(egui::Label::new(leise(&sp.display().to_string())).truncate());
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.label(egui::RichText::new(kurz(sp)).size(15.0).strong().color(theme::TEXT));
+                        ui.add(egui::Label::new(egui::RichText::new(sp.display().to_string())
+                            .size(12.0).color(theme::TEXT_LEISE)).truncate());
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(leise("×")).frame(false))
@@ -224,8 +222,8 @@ impl SettingsTab {
                 }
                 for e in einweg.iter().filter(|e| e.starts_with(sp) && *e != sp) {
                     ui.horizontal(|ui| {
-                        ui.add_space(18.0);
-                        ui.label(egui::RichText::new(t("Einweg")).size(11.0).strong().color(theme::WARNUNG));
+                        ui.add_space(NAME_X);
+                        ui.label(egui::RichText::new(t("Einweg")).size(12.0).strong().color(theme::WARNUNG));
                         let rel = e.strip_prefix(sp).map(|r| r.display().to_string()).unwrap_or_default();
                         ui.label(egui::RichText::new(rel).color(theme::TEXT_2))
                             .on_hover_text(e.display().to_string());
@@ -237,9 +235,9 @@ impl SettingsTab {
                     });
                 }
                 ui.horizontal(|ui| {
-                    ui.add_space(18.0);
+                    ui.add_space(NAME_X);
                     if ui.add(egui::Button::new(
-                        egui::RichText::new(t("+ Unterordner als Einweg")).size(11.5).color(theme::WARNUNG))
+                        egui::RichText::new(t("+ Unterordner als Einweg")).size(12.5).strong().color(theme::WARNUNG))
                         .frame(false))
                         .on_hover_text(t("Ein Unterordner, dessen gelöschte Dateien im Ziel bleiben sollen"))
                         .clicked()
@@ -270,25 +268,39 @@ impl SettingsTab {
                 if einweg.contains(&p) { einweg.retain(|e| *e != p); } else { einweg.push(p); }
             }
 
-            ui.add_space(6.0);
+            ui.add_space(8.0);
             let knopf = egui::Button::new(
-                egui::RichText::new(t("+ Ordner hinzufügen")).strong().color(theme::SPIEGEL))
-                .fill(theme::FLAECHE_2).corner_radius(7);
+                egui::RichText::new(t("+ Ordner hinzufügen")).size(14.0).strong().color(theme::SPIEGEL))
+                .fill(theme::SPIEGEL.gamma_multiply(0.08))
+                .stroke(egui::Stroke::new(1.0_f32, theme::SPIEGEL))
+                .corner_radius(10)
+                .min_size(egui::vec2(0.0, 36.0));
             if ui.add(knopf).clicked() {
                 if let Some(p) = rfd::FileDialog::new().pick_folder() {
                     quellen.push(p);
                 }
             }
-            ui.add_space(8.0);
-            egui::Grid::new("modi").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
-                ui.label(egui::RichText::new(t("Spiegeln")).size(11.5).strong().color(theme::SPIEGEL));
-                ui.label(leise(t("Lokal gelöschte Dateien wandern in den Papierkorb und sind nach der Frist weg.")));
-                ui.end_row();
-                ui.label(egui::RichText::new(t("Einweg")).size(11.5).strong().color(theme::WARNUNG));
-                ui.label(leise(t("Lokal gelöschte Dateien bleiben dauerhaft im Ziel.")));
-                ui.end_row();
+            ui.add_space(12.0);
+            // Legende mit Info-Zeichen links, Text bündig daneben.
+            ui.horizontal_top(|ui| {
+                let (r, _) = ui.allocate_exact_size(egui::vec2(34.0, 18.0), egui::Sense::hover());
+                let m = egui::pos2(r.left() + 9.0, r.center().y);
+                ui.painter().circle_stroke(m, 8.0, egui::Stroke::new(1.5_f32, theme::SPIEGEL));
+                ui.painter().text(m, egui::Align2::CENTER_CENTER, "i",
+                                  egui::FontId::proportional(11.0), theme::SPIEGEL);
+                ui.vertical(|ui| {
+                    egui::Grid::new("modi").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
+                        ui.label(egui::RichText::new(t("Spiegeln")).size(12.5).strong().color(theme::SPIEGEL));
+                        ui.label(leise(t("Lokal gelöschte Dateien wandern in den Papierkorb und sind nach der Frist weg.")));
+                        ui.end_row();
+                        ui.label(egui::RichText::new(t("Einweg")).size(12.5).strong().color(theme::WARNUNG));
+                        ui.label(leise(t("Lokal gelöschte Dateien bleiben dauerhaft im Ziel.")));
+                        ui.end_row();
+                    });
+                    ui.add_space(2.0);
+                    ui.label(leise(t("Zurück von Einweg auf Spiegeln: beim nächsten Lauf kommt alles, was es lokal nicht mehr gibt, in den Papierkorb.")));
+                });
             });
-            ui.label(leise(t("Zurück von Einweg auf Spiegeln: beim nächsten Lauf kommt alles, was es lokal nicht mehr gibt, in den Papierkorb.")));
         });
     }
 
@@ -302,20 +314,22 @@ impl SettingsTab {
 
         schritt(ui, 2, t("Wohin"), |ui| {
             ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                let breite = ((ui.available_width() - 16.0) / 2.0).min(300.0);
                 let lokal_unter = if form.dest_path.as_os_str().is_empty() {
                     t("Ordner wählen").to_string()
                 } else {
                     kurz(&form.dest_path)
                 };
-                if theme::kachel(ui, !form.drive_enabled, t("Lokal / USB"), &lokal_unter).clicked() {
+                if theme::kachel(ui, !form.drive_enabled, t("Lokal / USB"), &lokal_unter, breite).clicked() {
                     form.drive_enabled = false;
                 }
                 let drive_unter = if angemeldet { t("angemeldet") } else { t("nicht angemeldet") };
-                if theme::kachel(ui, form.drive_enabled, "Google Drive", drive_unter).clicked() {
+                if theme::kachel(ui, form.drive_enabled, "Google Drive", drive_unter, breite).clicked() {
                     form.drive_enabled = true;
                 }
             });
-            ui.add_space(8.0);
+            ui.add_space(12.0);
 
             if !form.drive_enabled {
                 ui.horizontal(|ui| {
@@ -435,7 +449,6 @@ impl SettingsTab {
     fn loeschen(&mut self, ui: &mut egui::Ui, idx: usize) {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.add_space(34.0);
             if !self.loeschen_fragen {
                 if ui.add(egui::Button::new(egui::RichText::new(t("Profil löschen")).color(theme::KRITISCH))
                     .frame(false)).clicked()

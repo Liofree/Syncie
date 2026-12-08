@@ -136,10 +136,14 @@ impl DashboardTab {
                         ui.add_enabled_ui(!profiles.is_empty(), |ui| {
                             let knopf = egui::Button::new(
                                 egui::RichText::new(t("Sicherung starten"))
-                                    .strong().color(theme::FLAECHE_0))
+                                    .size(14.0).strong().color(theme::TEXT))
                                 .fill(theme::SPIEGEL)
-                                .corner_radius(theme::RUNDUNG);
-                            if ui.add(knopf).clicked() {
+                                .corner_radius(10)
+                                .min_size(egui::vec2(0.0, 36.0));
+                            let platz = ui.painter().add(egui::Shape::Noop);
+                            let antwort = ui.add(knopf);
+                            ui.painter().set(platz, theme::schein(0.5).as_shape(antwort.rect, 10));
+                            if antwort.clicked() {
                                 self.running = true;
                                 self.status = t("Läuft ...").into();
                                 self.start_backup();
@@ -211,7 +215,7 @@ impl DashboardTab {
 
         for p in profiles {
             theme::karte(theme::FLAECHE_1).show(ui, |ui| {
-                ui.set_width(ui.available_width() - 30.0);
+                ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(&p.name).size(13.5).strong().color(theme::TEXT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
