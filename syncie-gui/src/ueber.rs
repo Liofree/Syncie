@@ -36,7 +36,7 @@ pub fn show(ui: &mut egui::Ui) {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::hover());
         ui.painter().circle_stroke(rect.center(), 15.0, egui::Stroke::new(4.0_f32, theme::SPIEGEL));
         ui.vertical(|ui| {
-            ui.label(egui::RichText::new("Syncie").size(22.0).strong().color(theme::TEXT));
+            ui.label(egui::RichText::new("Syncie").size(22.0).family(theme::fett()).color(theme::TEXT));
             ui.label(egui::RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
                 .color(theme::TEXT_LEISE));
         });

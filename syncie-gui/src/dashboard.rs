@@ -100,7 +100,7 @@ impl DashboardTab {
                 ui.painter().circle_filled(rect.center(), 5.0, farbe);
 
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new(titel).size(14.0).strong().color(theme::TEXT));
+                    ui.label(egui::RichText::new(titel).size(14.0).family(theme::fett()).color(theme::TEXT));
                     // Waehrend des Laufs sagt die Datei mehr als der Status:
                     // welches Profil, welcher Bereich, die wievielte Datei.
                     let lage = self.running.then(syncie_core::fortschritt::lesen).flatten();
@@ -124,7 +124,7 @@ impl DashboardTab {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.running {
                         let knopf = egui::Button::new(
-                            egui::RichText::new(t("Abbrechen")).strong().color(theme::KRITISCH))
+                            egui::RichText::new(t("Abbrechen")).family(theme::fett()).color(theme::KRITISCH))
                             .fill(theme::FLAECHE_2)
                             .stroke(egui::Stroke::new(1.0_f32, theme::KRITISCH))
                             .corner_radius(theme::RUNDUNG);
@@ -136,7 +136,7 @@ impl DashboardTab {
                         ui.add_enabled_ui(!profiles.is_empty(), |ui| {
                             let knopf = egui::Button::new(
                                 egui::RichText::new(t("Sicherung starten"))
-                                    .size(14.0).strong().color(theme::TEXT))
+                                    .size(14.0).family(theme::fett()).color(theme::TEXT))
                                 .fill(theme::SPIEGEL)
                                 .corner_radius(10)
                                 .min_size(egui::vec2(0.0, 36.0));
@@ -217,7 +217,7 @@ impl DashboardTab {
             theme::karte(theme::FLAECHE_1).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(&p.name).size(13.5).strong().color(theme::TEXT));
+                    ui.label(egui::RichText::new(&p.name).size(13.5).family(theme::fett()).color(theme::TEXT));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let ziel = if p.drive_enabled { "Google Drive" } else { t("Lokal") };
                         ui.label(egui::RichText::new(ziel).size(11.5).color(theme::TEXT_LEISE));
@@ -290,7 +290,7 @@ impl DashboardTab {
                 ui.painter().circle_filled(rect.center(), 5.0, theme::KRITISCH);
                 ui.label(egui::RichText::new(format!("⚠ {}",
                     t("{n} Datei(en) verschwinden bald endgültig aus dem Papierkorb")
-                        .replace("{n}", &self.warnungen.len().to_string()))).size(14.0).strong().color(theme::KRITISCH));
+                        .replace("{n}", &self.warnungen.len().to_string()))).size(14.0).family(theme::fett()).color(theme::KRITISCH));
             });
             for w in &self.warnungen {
                 ui.label(egui::RichText::new(w).size(11.5).color(theme::TEXT_LEISE));

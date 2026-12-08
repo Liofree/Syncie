@@ -84,11 +84,11 @@ impl SettingsTab {
                 (theme::GUT, format!("{:02}:{:02}", p.schedule.hour, p.schedule.minute))
             };
             let aktiv = seite_offen && self.selected == Some(i);
-            if theme::eintrag(ui, aktiv, &p.name, &rechts, Some(punkt)).clicked() {
+            if theme::eintrag(ui, aktiv, &p.name, &rechts, Some(punkt), None).clicked() {
                 gewaehlt = Some(i);
             }
         }
-        if theme::eintrag(ui, false, t("+ Neues Profil"), "", None).clicked() {
+        if theme::eintrag(ui, false, t("+ Neues Profil"), "", None, None).clicked() {
             self.profiles.push(Profile {
                 name: format!("{} {}", t("Profil"), self.profiles.len() + 1), ..Default::default()
             });
@@ -195,7 +195,7 @@ impl SettingsTab {
                     ui.add_space(NAME_X - 34.0 - ui.spacing().item_spacing.x);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.label(egui::RichText::new(kurz(sp)).size(15.0).strong().color(theme::TEXT));
+                        ui.label(egui::RichText::new(kurz(sp)).size(15.0).family(theme::fett()).color(theme::TEXT));
                         ui.add(egui::Label::new(egui::RichText::new(sp.display().to_string())
                             .size(12.0).color(theme::TEXT_LEISE)).truncate());
                     });
@@ -223,7 +223,7 @@ impl SettingsTab {
                 for e in einweg.iter().filter(|e| e.starts_with(sp) && *e != sp) {
                     ui.horizontal(|ui| {
                         ui.add_space(NAME_X);
-                        ui.label(egui::RichText::new(t("Einweg")).size(12.0).strong().color(theme::WARNUNG));
+                        ui.label(egui::RichText::new(t("Einweg")).size(12.0).family(theme::fett()).color(theme::WARNUNG));
                         let rel = e.strip_prefix(sp).map(|r| r.display().to_string()).unwrap_or_default();
                         ui.label(egui::RichText::new(rel).color(theme::TEXT_2))
                             .on_hover_text(e.display().to_string());
@@ -237,7 +237,7 @@ impl SettingsTab {
                 ui.horizontal(|ui| {
                     ui.add_space(NAME_X);
                     if ui.add(egui::Button::new(
-                        egui::RichText::new(t("+ Unterordner als Einweg")).size(12.5).strong().color(theme::WARNUNG))
+                        egui::RichText::new(t("+ Unterordner als Einweg")).size(12.5).family(theme::fett()).color(theme::WARNUNG))
                         .frame(false))
                         .on_hover_text(t("Ein Unterordner, dessen gelöschte Dateien im Ziel bleiben sollen"))
                         .clicked()
@@ -270,7 +270,7 @@ impl SettingsTab {
 
             ui.add_space(8.0);
             let knopf = egui::Button::new(
-                egui::RichText::new(t("+ Ordner hinzufügen")).size(14.0).strong().color(theme::SPIEGEL))
+                egui::RichText::new(t("+ Ordner hinzufügen")).size(14.0).family(theme::fett()).color(theme::SPIEGEL))
                 .fill(theme::SPIEGEL.gamma_multiply(0.08))
                 .stroke(egui::Stroke::new(1.0_f32, theme::SPIEGEL))
                 .corner_radius(10)
@@ -290,10 +290,10 @@ impl SettingsTab {
                                   egui::FontId::proportional(11.0), theme::SPIEGEL);
                 ui.vertical(|ui| {
                     egui::Grid::new("modi").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
-                        ui.label(egui::RichText::new(t("Spiegeln")).size(12.5).strong().color(theme::SPIEGEL));
+                        ui.label(egui::RichText::new(t("Spiegeln")).size(12.5).family(theme::fett()).color(theme::SPIEGEL));
                         ui.label(leise(t("Lokal gelöschte Dateien wandern in den Papierkorb und sind nach der Frist weg.")));
                         ui.end_row();
-                        ui.label(egui::RichText::new(t("Einweg")).size(12.5).strong().color(theme::WARNUNG));
+                        ui.label(egui::RichText::new(t("Einweg")).size(12.5).family(theme::fett()).color(theme::WARNUNG));
                         ui.label(leise(t("Lokal gelöschte Dateien bleiben dauerhaft im Ziel.")));
                         ui.end_row();
                     });

@@ -14,6 +14,8 @@ use egui::Color32;
 /// Fenstergrund (oben/unten des Verlaufs), Klapplisten und Menüs.
 pub const FLAECHE_0: Color32 = Color32::from_rgb(0x06, 0x0c, 0x1c);
 const GRUND_OBEN: Color32 = Color32::from_rgb(0x0b, 0x16, 0x34);
+/// Inhaltsbereich rechts: kaum heller als der Grund (vormultipliert).
+pub const BUEHNE: Color32 = Color32::from_rgba_premultiplied(0x08, 0x10, 0x24, 0x70);
 /// Glas-Karte: Blau, zu ~65 % deckend (vormultipliert).
 pub const FLAECHE_1: Color32 = Color32::from_rgba_premultiplied(0x0e, 0x17, 0x2c, 0xa8);
 /// Erhöht: Knöpfe, Eingabefelder.
@@ -37,7 +39,40 @@ pub const RUNDUNG: u8 = 12;
 
 /// Lichtschein in der Spiegel-Farbe hinter aktiven Flächen.
 pub fn schein(staerke: f32) -> egui::Shadow {
-    egui::Shadow { offset: [0, 0], blur: 16, spread: 0, color: SPIEGEL.gamma_multiply(staerke) }
+    egui::Shadow { offset: [0, 0], blur: 24, spread: 2, color: SPIEGEL.gamma_multiply(staerke) }
+}
+
+/// Heller Leuchtrand aktiver Flächen (Vorlage: Kante heller als die Fläche).
+pub const LICHT: Color32 = Color32::from_rgb(0x7c, 0xc0, 0xff);
+
+/// Halbfette Schrift für Titel und Knöpfe. `.strong()` macht in egui nur
+/// die Farbe heller, nicht die Schrift dicker.
+pub fn fett() -> egui::FontFamily {
+    egui::FontFamily::Name("fett".into())
+}
+
+/// Beim Erzeugen des Fensters setzen (main.rs): set_fonts wirkt erst ab dem
+/// naechsten Bild, im ersten waere „fett" sonst unbekannt.
+/// Segoe UI wie in der Vorlage (Ben, 08.12.2026), aus dem Windows-Ordner
+/// geladen. Fehlt die Datei, bleibt die eingebaute Schrift - die Familie
+/// „fett" muss es trotzdem geben, sonst bricht egui beim ersten Text ab.
+pub fn schriften(ctx: &egui::Context) {
+    let mut f = egui::FontDefinitions::default();
+    let standard = f.families[&egui::FontFamily::Proportional].clone();
+    let mut fett_liste = standard.clone();
+    let ordner = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+    for (name, datei) in [("segoe", "segoeui.ttf"), ("segoe-sb", "seguisb.ttf")] {
+        if let Ok(daten) = std::fs::read(format!(r"{ordner}\Fonts\{datei}")) {
+            f.font_data.insert(name.into(), std::sync::Arc::new(egui::FontData::from_owned(daten)));
+            if name == "segoe" {
+                f.families.get_mut(&egui::FontFamily::Proportional).unwrap().insert(0, name.into());
+            } else {
+                fett_liste.insert(0, name.into());
+            }
+        }
+    }
+    f.families.insert(fett(), fett_liste);
+    ctx.set_fonts(f);
 }
 
 /// Grundeinstellung des Fensters. Einmal beim Start gesetzt.
@@ -110,24 +145,46 @@ pub fn hintergrund(ctx: &egui::Context) {
     m.add_triangle(0, 1, 2);
     m.add_triangle(0, 2, 3);
     p.add(m);
-    glow(&p, r.left_bottom() + egui::vec2(40.0, 0.0), 420.0, SPIEGEL.gamma_multiply(0.22));
+    glow(&p, r.left_bottom() + egui::vec2(20.0, -20.0), 460.0, SPIEGEL.gamma_multiply(0.32));
     glow(&p, r.right_top() + egui::vec2(-60.0, -40.0), 380.0, SPIEGEL.gamma_multiply(0.12));
     glow(&p, r.right_bottom(), 300.0, SPIEGEL.gamma_multiply(0.10));
+
+    // Leuchtende Wellenbögen wie in der Vorlage (Ben, 08.12.2026): unten
+    // links steil aus der Ecke, unten rechts flach am Rand, oben rechts
+    // schwach. Lage in Anteilen der Fenstergröße, damit sie mitwachsen.
+    let (w, h) = (r.width(), r.height());
+    let at = |x: f32, y: f32| r.min + egui::vec2(x * w, y * h);
+    let boegen: [([egui::Pos2; 4], f32); 6] = [
+        ([at(0.0, 0.58), at(0.10, 0.80), at(0.22, 0.95), at(0.42, 1.02)], 1.0),
+        ([at(0.0, 0.66), at(0.08, 0.84), at(0.18, 0.96), at(0.34, 1.02)], 0.7),
+        ([at(0.0, 0.74), at(0.06, 0.88), at(0.14, 0.97), at(0.26, 1.01)], 0.45),
+        ([at(0.30, 1.01), at(0.55, 0.94), at(0.80, 0.90), at(1.0, 0.86)], 0.8),
+        ([at(0.45, 1.01), at(0.68, 0.97), at(0.86, 0.94), at(1.0, 0.92)], 0.5),
+        ([at(0.55, 0.0), at(0.70, 0.04), at(0.86, 0.06), at(1.0, 0.03)], 0.35),
+    ];
+    for (punkte, staerke) in boegen {
+        // Drei Lagen: breiter Schein, mittlerer Saum, heller Kern.
+        for (breite, deckung, farbe) in [(16.0_f32, 0.08, SPIEGEL), (5.0, 0.22, SPIEGEL), (1.6, 0.85, LICHT)] {
+            p.add(egui::epaint::CubicBezierShape::from_points_stroke(
+                punkte, false, Color32::TRANSPARENT,
+                egui::Stroke::new(breite, farbe.gamma_multiply(deckung * staerke))));
+        }
+    }
 }
 
 /// Nummer im leuchtenden Ring (Schritte der Profilseite).
 pub fn nummer(ui: &mut egui::Ui, nr: u8) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::hover());
     let p = ui.painter();
-    glow(p, rect.center(), 22.0, SPIEGEL.gamma_multiply(0.35));
-    p.circle(rect.center(), 13.0, FLAECHE_0, egui::Stroke::new(1.5_f32, SPIEGEL));
+    glow(p, rect.center(), 24.0, SPIEGEL.gamma_multiply(0.55));
+    p.circle(rect.center(), 13.0, FLAECHE_0, egui::Stroke::new(2.0_f32, LICHT));
     p.text(rect.center(), egui::Align2::CENTER_CENTER, nr.to_string(),
-           egui::FontId::proportional(13.0), TEXT);
+           egui::FontId::new(13.0, fett()), TEXT);
 }
 
 /// Kleiner Kippschalter-Knopf (Sprache): aktiv blau gefüllt.
 pub fn pille(ui: &mut egui::Ui, an: bool, text: &str, breite: f32) -> egui::Response {
-    let knopf = egui::Button::new(egui::RichText::new(text).size(13.0).strong()
+    let knopf = egui::Button::new(egui::RichText::new(text).size(13.0).family(fett())
             .color(if an { TEXT } else { TEXT_2 }))
         .fill(if an { SPIEGEL } else { FLAECHE_2 })
         .stroke(egui::Stroke::new(1.0_f32, if an { SPIEGEL } else { LINIE }))
@@ -153,7 +210,7 @@ pub fn kopfzeile(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text.to_uppercase())
             .size(10.5)
-            .strong()
+            .family(fett())
             .color(TEXT_LEISE),
     );
 }
@@ -163,7 +220,7 @@ pub fn schritt_kopf(ui: &mut egui::Ui, nr: u8, titel: &str) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 12.0;
         nummer(ui, nr);
-        ui.label(egui::RichText::new(titel.to_uppercase()).size(13.0).strong().color(TEXT));
+        ui.label(egui::RichText::new(titel.to_uppercase()).size(13.0).family(fett()).color(TEXT));
     });
 }
 
@@ -188,13 +245,13 @@ pub fn kennzahl(ui: &mut egui::Ui, titel: &str, wert: &str, einheit: &str, fuss:
     ui.vertical(|ui| {
         ui.add(
             egui::Label::new(
-                egui::RichText::new(titel.to_uppercase()).size(10.0).strong().color(TEXT_LEISE),
+                egui::RichText::new(titel.to_uppercase()).size(10.0).family(fett()).color(TEXT_LEISE),
             )
             .truncate(),
         );
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            ui.label(egui::RichText::new(wert).size(21.0).strong().color(TEXT));
+            ui.label(egui::RichText::new(wert).size(21.0).family(fett()).color(TEXT));
             if !einheit.is_empty() {
                 ui.label(egui::RichText::new(einheit).size(11.0).color(TEXT_LEISE));
             }
@@ -212,7 +269,7 @@ pub fn kennzahl(ui: &mut egui::Ui, titel: &str, wert: &str, einheit: &str, fuss:
 /// Selbst gezeichnet, damit Auswahl und Hover zur Karte passen und der
 /// Text links bündig steht (SelectableLabel zentriert ihn).
 pub fn eintrag(ui: &mut egui::Ui, aktiv: bool, text: &str, rechts: &str,
-               punkt: Option<Color32>) -> egui::Response {
+               punkt: Option<Color32>, zeichen: Option<Zeichen>) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), 38.0), egui::Sense::click());
     // Fuer Screenreader (und Bedienung per UI-Automation): Name + Zustand.
@@ -220,25 +277,66 @@ pub fn eintrag(ui: &mut egui::Ui, aktiv: bool, text: &str, rechts: &str,
         egui::WidgetType::SelectableLabel, true, aktiv, text));
     let p = ui.painter();
     if aktiv {
-        p.add(schein(0.45).as_shape(rect, 10));
-        p.rect_filled(rect, 10.0, SPIEGEL);
+        p.add(schein(0.6).as_shape(rect, 10));
+        p.rect(rect, 10.0, SPIEGEL, egui::Stroke::new(1.0_f32, LICHT), egui::StrokeKind::Inside);
     } else if resp.hovered() {
         p.rect_filled(rect, 10.0, FLAECHE_2);
     }
     let y = rect.center().y;
     let mut x = rect.left() + 14.0;
+    if let Some(z) = zeichen {
+        z.malen(p, egui::pos2(x + 8.0, y), if aktiv { TEXT } else { LICHT });
+        x += 28.0;
+    }
     if let Some(f) = punkt {
         p.circle_filled(egui::pos2(x + 4.0, y), 4.0, f);
         x += 17.0;
     }
+    // Pfeil nur am gewaehlten Profil (Vorlage).
+    let rechts_x = if aktiv && punkt.is_some() {
+        let m = egui::pos2(rect.right() - 14.0, y);
+        let s = egui::Stroke::new(1.6_f32, TEXT);
+        p.line_segment([m + egui::vec2(-3.0, -5.0), m + egui::vec2(2.0, 0.0)], s);
+        p.line_segment([m + egui::vec2(2.0, 0.0), m + egui::vec2(-3.0, 5.0)], s);
+        rect.right() - 26.0
+    } else {
+        rect.right() - 12.0
+    };
     // ponytail: lange Namen laufen in die Zusatzangabe, kuerzen falls das stoert
     p.text(egui::pos2(x, y), egui::Align2::LEFT_CENTER, text,
-           egui::FontId::proportional(14.5), if aktiv { TEXT } else { TEXT_2 });
+           egui::FontId::proportional(15.5), if aktiv { TEXT } else { TEXT_2 });
     if !rechts.is_empty() {
-        p.text(egui::pos2(rect.right() - 12.0, y), egui::Align2::RIGHT_CENTER, rechts,
+        p.text(egui::pos2(rechts_x, y), egui::Align2::RIGHT_CENTER, rechts,
                egui::FontId::proportional(12.0), if aktiv { TEXT_2 } else { TEXT_LEISE });
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Gezeichnete Symbole der Seitenleiste (keine Schriftzeichen - die
+/// fehlen je nach Schrift).
+#[derive(Clone, Copy)]
+pub enum Zeichen { Uebersicht, Verlauf }
+
+impl Zeichen {
+    fn malen(self, p: &egui::Painter, m: egui::Pos2, farbe: Color32) {
+        let s = egui::Stroke::new(1.6_f32, farbe);
+        match self {
+            // Uhr: Kreis mit Zeiger.
+            Zeichen::Uebersicht => {
+                p.circle_stroke(m, 7.5, s);
+                p.line_segment([m, m + egui::vec2(0.0, -4.5)], s);
+                p.line_segment([m, m + egui::vec2(3.5, 2.0)], s);
+            }
+            // Balken auf einer Grundlinie.
+            Zeichen::Verlauf => {
+                let b = m.y + 7.0;
+                p.line_segment([egui::pos2(m.x - 8.0, b), egui::pos2(m.x + 8.0, b)], s);
+                for (dx, h) in [(-5.0, 5.0), (-1.0, 10.0), (3.0, 7.0), (7.0, 12.0)] {
+                    p.line_segment([egui::pos2(m.x + dx, b - 1.5), egui::pos2(m.x + dx, b - h)], s);
+                }
+            }
+        }
+    }
 }
 
 /// Auswahlkachel (Ziel des Profils): Titel und eine leise Zeile darunter.
@@ -250,7 +348,7 @@ pub fn kachel(ui: &mut egui::Ui, aktiv: bool, titel: &str, unter: &str, breite: 
     let p = ui.painter();
     let (fuellung, rand) = if aktiv {
         p.add(schein(0.55).as_shape(rect, 12));
-        (Color32::from_rgb(0x0d, 0x24, 0x52), SPIEGEL)
+        (Color32::from_rgb(0x0d, 0x24, 0x52), LICHT)
     } else if resp.hovered() {
         (FLAECHE_2, LINIE)
     } else {
@@ -260,7 +358,7 @@ pub fn kachel(ui: &mut egui::Ui, aktiv: bool, titel: &str, unter: &str, breite: 
            egui::StrokeKind::Inside);
     let x = rect.left() + 20.0;
     p.text(egui::pos2(x, rect.center().y - 9.0), egui::Align2::LEFT_CENTER, titel,
-           egui::FontId::proportional(16.0), TEXT);
+           egui::FontId::new(16.0, fett()), TEXT);
     p.text(egui::pos2(x, rect.center().y + 12.0), egui::Align2::LEFT_CENTER, unter,
            egui::FontId::proportional(12.0), if aktiv { TEXT_2 } else { TEXT_LEISE });
     if aktiv {
@@ -288,9 +386,9 @@ pub fn segment(ui: &mut egui::Ui, einweg: bool) -> Option<bool> {
                                     (true, syncie_core::sprache::t("Einweg"), WARNUNG)] {
             let an = einweg == wert;
             let schrift = if !an { TEXT_2 } else if wert { FLAECHE_0 } else { TEXT };
-            let knopf = egui::Button::new(egui::RichText::new(text).size(13.0).color(schrift).strong())
+            let knopf = egui::Button::new(egui::RichText::new(text).size(13.0).color(schrift).family(fett()))
                 .fill(if an { farbe } else { FLAECHE_2 })
-                .stroke(egui::Stroke::new(1.0_f32, if an { farbe } else { LINIE }))
+                .stroke(egui::Stroke::new(1.0_f32, if !an { LINIE } else if wert { farbe } else { LICHT }))
                 .corner_radius(10)
                 .min_size(egui::vec2(94.0, 36.0));
             // Platz fuer den Schein VOR dem Knopf reservieren, sonst liegt er darueber.

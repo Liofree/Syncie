@@ -44,6 +44,9 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Syncie",
         options,
-        Box::new(|_cc| Ok(Box::new(app::App::default()))),
+        Box::new(|cc| {
+            theme::schriften(&cc.egui_ctx);
+            Ok(Box::new(app::App::default()))
+        }),
     )
 }

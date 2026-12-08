@@ -41,22 +41,17 @@ impl eframe::App for App {
         theme::hintergrund(ctx);
 
         // Ben, 27.11.2026: Die Auswahl steht links - Navigation und Profile
-        // in einer Seitenleiste, rechts nur der Inhalt. Seit 08.12.2026 als
-        // schwebende Glas-Fläche mit Abstand zum Fensterrand.
+        // in einer Seitenleiste, rechts nur der Inhalt. Seit 08.12.2026 ohne
+        // eigene Fläche direkt auf dem Hintergrund (Ben: links kachellos, nur
+        // rechts Kacheln).
         egui::SidePanel::left("seite")
             .exact_width(232.0)
             .resizable(false)
             .show_separator_line(false)
-            // Abstand zum Fensterrand als Innenrand des Panels, die Glasflaeche
-            // als eigener Rahmen darin: outer_margin am Panel-Rahmen rechnet
-            // egui nicht von der Inhaltsbreite ab, die Eintraege ragten heraus.
             .frame(egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 0, top: 12, bottom: 12 }))
             .show(ctx, |ui| {
                 egui::Frame::new()
-                    .fill(theme::FLAECHE_1)
-                    .stroke(egui::Stroke::new(1.0_f32, theme::LINIE))
-                    .corner_radius(16)
-                    .inner_margin(egui::Margin::symmetric(12, 18))
+                    .inner_margin(egui::Margin::symmetric(4, 18))
                     .show(ui, |ui| {
                         ui.set_min_size(ui.available_size());
                         ui.spacing_mut().item_spacing.y = 4.0;
@@ -71,14 +66,14 @@ impl eframe::App for App {
                             p.circle_filled(rect.center(), 15.0, theme::FLAECHE_0);
                             p.circle_stroke(rect.center(), 12.0, egui::Stroke::new(4.0_f32, theme::SPIEGEL));
                             ui.label(
-                                egui::RichText::new("Syncie").size(22.0).strong().color(theme::TEXT));
+                                egui::RichText::new("Syncie").size(22.0).family(theme::fett()).color(theme::TEXT));
                         });
                         ui.add_space(22.0);
 
-                        if theme::eintrag(ui, self.tab == Tab::Dashboard, t("Übersicht"), "", None).clicked() {
+                        if theme::eintrag(ui, self.tab == Tab::Dashboard, t("Übersicht"), "", None, Some(theme::Zeichen::Uebersicht)).clicked() {
                             self.tab = Tab::Dashboard;
                         }
-                        if theme::eintrag(ui, self.tab == Tab::Verlauf, t("Verlauf"), "", None).clicked() {
+                        if theme::eintrag(ui, self.tab == Tab::Verlauf, t("Verlauf"), "", None, Some(theme::Zeichen::Verlauf)).clicked() {
                             self.tab = Tab::Verlauf;
                         }
                         ui.add_space(22.0);
@@ -90,7 +85,7 @@ impl eframe::App for App {
 
                         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                             let rechts = concat!("v", env!("CARGO_PKG_VERSION"));
-                            if theme::eintrag(ui, self.tab == Tab::Ueber, t("Über Syncie"), rechts, None).clicked() {
+                            if theme::eintrag(ui, self.tab == Tab::Ueber, t("Über Syncie"), rechts, None, None).clicked() {
                                 self.tab = Tab::Ueber;
                             }
                             ui.add_space(10.0);
@@ -98,7 +93,7 @@ impl eframe::App for App {
                             // Link grau und ohne Wirkung - der Link kommt in ueber.rs.
                             let url = crate::ueber::SPENDE_URL;
                             let knopf = egui::Button::new(
-                                egui::RichText::new(format!("☕  {}", t("Kaffee spendieren"))).size(14.5).strong()
+                                egui::RichText::new(format!("☕  {}", t("Kaffee spendieren"))).size(14.5).family(theme::fett())
                                     .color(if url.is_empty() { theme::TEXT_LEISE } else { theme::FLAECHE_0 }))
                                 .fill(if url.is_empty() { theme::FLAECHE_2 } else { theme::WARNUNG })
                                 .corner_radius(theme::RUNDUNG)
@@ -128,7 +123,12 @@ impl eframe::App for App {
 
         egui::CentralPanel::default()
             .frame(
+                // Inhaltsbereich als leicht hellere Fläche mit runder Ecke oben
+                // links, wie in der Vorlage; darauf liegen die Karten.
                 egui::Frame::new()
+                    .fill(theme::BUEHNE)
+                    .corner_radius(egui::CornerRadius { nw: 22, ne: 0, sw: 0, se: 0 })
+                    .outer_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 0 })
                     .inner_margin(egui::Margin::symmetric(22, 18)),
             )
             .show(ctx, |ui| {
