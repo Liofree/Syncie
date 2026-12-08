@@ -137,12 +137,15 @@ impl DashboardTab {
                             let knopf = egui::Button::new(
                                 egui::RichText::new(t("Sicherung starten"))
                                     .size(14.0).family(theme::fett()).color(theme::TEXT))
-                                .fill(theme::SPIEGEL)
+                                .fill(egui::Color32::TRANSPARENT)
+                                .stroke(egui::Stroke::new(1.0_f32, theme::LICHT))
                                 .corner_radius(10)
                                 .min_size(egui::vec2(0.0, 36.0));
                             let platz = ui.painter().add(egui::Shape::Noop);
                             let antwort = ui.add(knopf);
-                            ui.painter().set(platz, theme::schein(0.5).as_shape(antwort.rect, 10));
+                            ui.painter().set(platz, egui::Shape::Vec(vec![
+                                theme::schein(0.5).as_shape(antwort.rect, 10).into(),
+                                theme::relief(antwort.rect, 10, theme::SPIEGEL)]));
                             if antwort.clicked() {
                                 self.running = true;
                                 self.status = t("Läuft ...").into();

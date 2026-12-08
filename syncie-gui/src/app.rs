@@ -98,9 +98,16 @@ impl eframe::App for App {
                                 .fill(if url.is_empty() { theme::FLAECHE_2 } else { theme::WARNUNG })
                                 .corner_radius(theme::RUNDUNG)
                                 .min_size(egui::vec2(ui.available_width(), 42.0));
-                            if ui.add_enabled(!url.is_empty(), knopf)
-                                .on_disabled_hover_text(t("Spendenlink folgt"))
-                                .clicked()
+                            // Relief unter dem Knopf, Herz rechts darauf (Vorlage).
+                            let platz = ui.painter().add(egui::Shape::Noop);
+                            let antwort = ui.add_enabled(!url.is_empty(), knopf.fill(egui::Color32::TRANSPARENT))
+                                .on_disabled_hover_text(t("Spendenlink folgt"));
+                            if !url.is_empty() {
+                                ui.painter().set(platz, theme::relief(antwort.rect, theme::RUNDUNG, theme::WARNUNG));
+                                theme::Symbol::Herz.malen(ui.painter(),
+                                    egui::pos2(antwort.rect.right() - 22.0, antwort.rect.center().y), 16.0, theme::FLAECHE_0);
+                            }
+                            if antwort.clicked()
                             {
                                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                             }

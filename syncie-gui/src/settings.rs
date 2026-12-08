@@ -223,6 +223,9 @@ impl SettingsTab {
                 for e in einweg.iter().filter(|e| e.starts_with(sp) && *e != sp) {
                     ui.horizontal(|ui| {
                         ui.add_space(NAME_X);
+                        // Gelber Zettel vor jedem Einweg-Unterordner (Vorlage).
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(14.0, 16.0), egui::Sense::hover());
+                        theme::Symbol::Zettel.malen(ui.painter(), r.center(), 14.0, theme::WARNUNG);
                         ui.label(egui::RichText::new(t("Einweg")).size(12.0).family(theme::fett()).color(theme::WARNUNG));
                         let rel = e.strip_prefix(sp).map(|r| r.display().to_string()).unwrap_or_default();
                         ui.label(egui::RichText::new(rel).color(theme::TEXT_2))
@@ -321,11 +324,11 @@ impl SettingsTab {
                 } else {
                     kurz(&form.dest_path)
                 };
-                if theme::kachel(ui, !form.drive_enabled, t("Lokal / USB"), &lokal_unter, breite).clicked() {
+                if theme::kachel(ui, !form.drive_enabled, t("Lokal / USB"), &lokal_unter, breite, theme::Symbol::Usb).clicked() {
                     form.drive_enabled = false;
                 }
                 let drive_unter = if angemeldet { t("angemeldet") } else { t("nicht angemeldet") };
-                if theme::kachel(ui, form.drive_enabled, "Google Drive", drive_unter, breite).clicked() {
+                if theme::kachel(ui, form.drive_enabled, "Google Drive", drive_unter, breite, theme::Symbol::Drive).clicked() {
                     form.drive_enabled = true;
                 }
             });
